@@ -602,7 +602,29 @@ scroll ในบางเงื่อนไขซูม ยังไม่ได
 รายละเอียดในหัวข้ออัปเดตด้านบน) ข้อจำกัดที่เหลืออยู่คือ Sheet ให้แค่
 "จำนวน" ไม่รู้ว่าการ์ดใบไหนถูกขายจริง ๆ
 
+**✅ อัปเดต 2026-07-23 (ครั้งที่ 2) — เปลี่ยนชื่อเป็น "ร้านค้านักเตะ" + ถอดปุ่มเต็มจอ + push ขึ้น GitHub**:
+- **เปลี่ยนชื่อแสดงผล** "Soccer Merchant" → **"ร้านค้านักเตะ"** เฉพาะจุดที่โชว์ผู้ใช้ 2 จุด:
+  `index.html` `<title>` + `CountrySelect.jsx` `<h1>` — คง identifier ภายใน (repo/`package.json name`/
+  `ErrorBoundary` console) ไว้ตามหลัก display-only เดิม
+- **ถอดปุ่มเต็มจอ (⛶) ออก** — user บอกไม่ต่างกัน กด F11 ก็เต็มจอสวยแล้ว (ชอบมาก) → ลบ
+  `FullscreenToggle.jsx` + `useFullscreen.js` + `useFullscreen.test.js` และถอด import/hook/JSX
+  ออกจากทั้งสองหน้า · **คง `StageFrame` edge-fill (scaleX/scaleY) ไว้** — นี่คือตัวที่ทำให้ F11
+  เต็มขอบจอไม่มีแถบเขียว · เหลือ 38 เทสต์ (เขียวครบ), build/oxlint ผ่าน, ยืนยัน Chrome (title+h1=
+  "ร้านค้านักเตะ", ไม่มีปุ่ม ⛶)
+- **✅ push ขึ้น GitHub แล้ว** (commit `f6d3f98` → `origin/main`, repo `korat123/modcom-soccer-merchant`)
+  รวมงานเว็บทุกรอบที่ค้าง commit + config Netlify — พร้อมให้ user **import project จาก GitHub** เข้า
+  Netlify ได้ทันที (deploy จริง user ทำเองใน **Edge** ที่ล็อกอินไว้ ตาม `DEPLOY.md`)
+- **⚠️ ความปลอดภัย**: `.gitignore` เพิ่ม `Spreadsheet/` + `chat.txt` + `Screenshot*.png` — โฟลเดอร์
+  `Spreadsheet/` มี sheet ID เพื่อน/CSV dump/โค้ดต้นฉบับเพื่อน **ห้ามขึ้น public repo** · ยืนยันหลัง push:
+  ทั้ง repo (53 ไฟล์) ไม่มี `1ZuY9…`/`16w5k5…` เลย (0 hit) · งานชีตยังอยู่ในเครื่องอย่างเดียว ถ้าจะเก็บ
+  version ควรใช้ repo **private** แยก
+- **`DEPLOY.md`** ปรับใหม่: ชื่อ "ร้านค้านักเตะ" + โน้ตว่าใช้เบราว์เซอร์ไหนก็ได้ (Edge ล็อกอินได้เลย) +
+  แยกชัด **วิธี A** (import GitHub, auto-deploy) / **วิธี B** (ลาก `dist/` ไป app.netlify.com/drop)
+- เรื่องเตือนซื้อที่ดินซ้ำ (CF ในชีต รอบก่อน) user รีวิวแล้วพอใจ — คงไว้ ไม่แก้เพิ่ม
+
 **✅ อัปเดต 2026-07-23 — เต็มจอ "ยืดเต็มขอบจอ" + Deploy Netlify + Ledger UX ในชีต**:
+> ⚠️ **หมายเหตุ**: ปุ่มเต็มจอ + `useFullscreen`/`FullscreenToggle` ในหัวข้อนี้ **ถูกถอดออกแล้ว**
+> ในรอบครั้งที่ 2 ด้านบน (user ขอ) — ส่วน `StageFrame` edge-fill ยังอยู่
 - **เต็มจอ (React)**: เพิ่ม `src/lib/useFullscreen.js` + `src/components/FullscreenToggle.jsx`
   (ปุ่ม ⛶ เต็มจอ มุมขวาบน คู่ ZoomControl/SyncModeToggle, ใช้ Fullscreen API, จำค่าใน
   `localStorage` key `soccer-dashboard-fullscreen`, auto re-enter ตอน gesture แรกถ้าจำไว้ว่าอยาก
