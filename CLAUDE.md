@@ -1,8 +1,10 @@
 # Soccer Merchant — แผนการพัฒนา
 
 > เปลี่ยนชื่อแอปจาก "Soccer Dashboard" เป็น "Soccer Merchant" เมื่อ
-> 2026-07-16 (เปลี่ยนแค่ชื่อ/หัวข้อที่แสดงผล — ชื่อโฟลเดอร์ repo และ
-> identifier ภายในโค้ดยังคงเดิม)
+> 2026-07-16 แล้วเปลี่ยนอีกเป็น **"ร้านค้านักเตะ"** เมื่อ 2026-07-23
+> (เปลี่ยนแค่ชื่อ/หัวข้อที่แสดงผล: `index.html` `<title>` + `<h1>` หน้า
+> Country Select — ชื่อโฟลเดอร์ repo (`modcom-soccer-merchant`) และ
+> identifier ภายในโค้ดยังคงเดิมทุกอย่าง)
 
 ## 1. โปรเจกต์นี้คืออะไร
 
@@ -107,7 +109,7 @@
 ## 3. หน้าจอ / flow การใช้งาน
 
 1. **หน้า Landing / เลือกประเทศ (Country Select)**
-   - หัวข้อ "Soccer Merchant" อยู่กึ่งกลาง
+   - หัวข้อ "ร้านค้านักเตะ" อยู่กึ่งกลาง
    - กริดหรือลิสต์ของ 10 ประเทศ แต่ละประเทศมีธงชาติ + ชื่อ บนพื้น
      หลังธีม Canva
    - ธง: ใช้ npm package `flag-icons` (ธง SVG สัญญาอนุญาต MIT ครบทุก
@@ -566,14 +568,16 @@ export ของ Sheet) แทน — ไม่พึ่งพาโค้ด Ap
 | File/folder | หน้าที่ |
 |---|---|
 | `CLAUDE.md` | สเปกนี้ — แหล่งข้อมูลหลักของกติกา, โมเดลข้อมูล, หน้าจอ, เฟสงาน |
-| `index.html`, `vite.config.js`, `package.json` | scaffold Vite + React ต่อ Tailwind ผ่าน `@tailwindcss/vite` — `package.json` เพิ่ม `vitest` (devDependency) และ script `"test": "vitest run"` (2026-07-19) |
+| `index.html`, `vite.config.js`, `package.json` | scaffold Vite + React ต่อ Tailwind ผ่าน `@tailwindcss/vite` — `package.json` เพิ่ม `vitest` (devDependency) และ script `"test": "vitest run"` (2026-07-19) · **แก้ (2026-07-23 ครั้งที่ 2)** `index.html` `<title>` เปลี่ยนเป็น **"ร้านค้านักเตะ"** (ชื่อ tab เบราว์เซอร์) — `package.json name` ยังเป็น `modcom-soccer-merchant` (identifier ภายใน คงเดิม) |
+| `netlify.toml`, `public/_redirects` | **ใหม่ (2026-07-23)** config deploy Netlify — `netlify.toml`: build command `npm run build`, publish `dist` · `public/_redirects`: SPA fallback `/* → /index.html 200` (กัน 404 เวลา refresh ที่ route ลูก) · Netlify อ่านเองอัตโนมัติเวลา import repo |
+| `DEPLOY.md` | **ใหม่ (2026-07-23)** คู่มือไทย deploy "ร้านค้านักเตะ" ขึ้น Netlify — **วิธี A** import จาก GitHub (auto-deploy ทุก push main) / **วิธี B** ลาก `dist/` ไป app.netlify.com/drop · โน้ตว่าใช้เบราว์เซอร์ไหนก็ได้ (user ล็อกอิน Netlify ใน Edge) · คำเตือน `VITE_SHEET_ID` build-time = เปิด ID ชีตสู่สาธารณะ |
 | `src/config.js` | **แก้ (2026-07-19)** เอา URL จริงของ Google Apps Script ที่เคย hardcode เป็น fallback ออก (repo public) เหลือแค่อ่านจาก `import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL` (ค่าว่างถ้าไม่ได้ตั้ง) — **ไม่ได้ใช้งานแล้วตั้งแต่รอบครั้งที่ 2** (sync เปลี่ยนไปอ่าน Sheet CSV ตรงผ่าน `sheetSource.js` แทน) เก็บ export ไว้เฉย ๆ เผื่อกลับมาใช้ในอนาคต ไม่มีจุดไหน import แล้ว |
 | `.env.local` (gitignored), `.env.example` (tracked) | **ใหม่ (2026-07-19)**, **เพิ่ม `VITE_SHEET_ID` (รอบครั้งที่ 2)** URL จริงของ Sheet/`SHEET_ID` อยู่ใน `.env.local` เท่านั้น (ไม่ push ขึ้น git) `.env.example` มี placeholder `YOUR_SCRIPT_ID`/`YOUR_SHEET_ID` ให้ทีมอื่น copy ไปตั้งค่าเอง — `VITE_GOOGLE_APPS_SCRIPT_URL` ยังอยู่ในทั้งสองไฟล์แต่ไม่ได้ใช้งานแล้ว |
 | `src/lib/sheetSource.js` | **ใหม่ (2026-07-19 รอบครั้งที่ 2)** `SHEET_CSV_URL` (สร้างจาก `VITE_SHEET_ID`, ว่างถ้าไม่ได้ตั้งค่า), CSV parser เล็ก ๆ ในตัว (รองรับฟิลด์ครอบ `"`/comma ฝังใน ไม่ใช้ dependency ภายนอก), `parsePlayerSheet(csvText)` → `{ sold, squad }` แมปคอลัมน์ด้วยชื่อประเทศ (ไม่ใช่ตำแหน่งคอลัมน์ตายตัว) เลือกแถวด้วย label ในคอลัมน์ A (ไม่ใช่เลขแถว) clamp `sold` ไม่เกิน 11 พร้อม `console.warn`, throw ถ้าหา header/แถว `ซื้อนักเตะ` ไม่เจอ |
 | `src/lib/sheetSource.test.js` | **ใหม่ (2026-07-19 รอบครั้งที่ 2)** เทสต์ `vitest` ของ `parsePlayerSheet` ใช้ fixture จริงที่ fetch มาจาก Sheet จริงเมื่อ 2026-07-19 (ตัด 15 รอบเหลือ 3 รอบแรก, ผลรวมไม่เปลี่ยนเพราะรอบ 2 เป็นต้นไปเป็น 0 หมดในข้อมูลจริง) ครอบคลุมคอลัมน์สลับลำดับ, header รอบ 2+ ที่คอลัมน์ประเทศว่าง, เซลล์ว่าง/ไม่ใช่ตัวเลขนับเป็น 0, บวกหลายรอบที่ไม่ใช่ 0 ทุกรอบ, header/แถว `ซื้อนักเตะ` หายแล้ว throw, clamp เกิน 11 พร้อม warn |
 | `src/lib/pricing.test.js` | **ใหม่ (2026-07-19)**, **แก้เทสต์ `sync_sheet_data` (รอบครั้งที่ 2)** เทสต์ `vitest` ของ `pricing.js` ทุกฟังก์ชัน + reducer ของ `useSoccerDashboard.js` — เทสต์ `sync_sheet_data` อัปเดตให้ตรงกับ action shape ใหม่ (`{ sold, squad }`) ครอบคลุมการ mark สถานะขายตามลำดับแสดงผล FW→MF→DF→GK (ยืนยันว่าการ์ด GK ไม่อยู่ในกลุ่มที่ถูกขายก่อน) และการคง reference ของ roster เมื่อตัวเลขไม่เปลี่ยน (buy/cancel/reset แยกตามประเทศเหมือนเดิม) |
 | `src/main.jsx`, `src/App.jsx` | จุดเริ่มต้นแอป; `App.jsx` เรียก `useSyncMode()` และ `useSoccerDashboard(syncMode)` ที่จุดเดียว (ไม่เรียกซ้ำในหน้าลูก) แล้วส่ง `syncMode`/`toggleSyncMode`/`sheetData`/`lastSyncAt`/`syncError` ลงไปทั้ง `CountrySelect`/`SquadView` พร้อม `state` roster เดิม สลับหน้าตามประเทศที่เลือก **แก้ (2026-07-19 ครั้งที่ 3)**: ห่อทั้งสองหน้าด้วย `<StageFrame>`; `country` เปลี่ยนจาก `useState(null)` เป็นโหลดค่าเริ่มต้นจาก `localStorage` key `soccer-dashboard-selected-country` (validate กับ `COUNTRY_META` ก่อนใช้) แล้ว mirror กลับทุกครั้งที่เปลี่ยน (ลบ key ตอนกด Back) |
-| `src/components/StageFrame.jsx` | **ใหม่ (2026-07-19 ครั้งที่ 3)** ล็อกทั้งแอปไว้ในเวทีขนาดคงที่ 1920×1080 พิกเซล แล้ว `transform: scale()` ทั้งก้อนให้พอดี viewport จริง (`s = min(vw/1920, vh/1080)`, คำนวณใหม่ตอน resize) พื้นหลัง `bg-main.png` ย้ายมาอยู่บน element คงที่นี้ด้วย `background-size: 100% 100%` (ไม่ใช้ `bg-cover` อีกต่อไป) ช่องว่าง letterbox เติมด้วย `#4f7f10` (sample จากแถวบนสุดของภาพเอง) แก้บั๊กโลโก้ KMUTT ถูกครอปบนจอ 16:10 — ดูรายละเอียดในหัวข้ออัปเดตด้านบน |
+| `src/components/StageFrame.jsx` | **ใหม่ (2026-07-19 ครั้งที่ 3)**, **แก้ (2026-07-23)** ล็อกทั้งแอปไว้ในเวทีขนาดคงที่ 1920×1080 พิกเซล แล้ว `transform` ทั้งก้อนให้พอดี viewport จริง — **เปลี่ยนจาก `min`-scale (letterbox แถบเขียว) เป็นสเกลแยกแกน `scaleX=vw/1920, scaleY=vh/1080`** (user ขอ "ยืดเต็มขอบจอทุกด้าน") เวทีเต็ม viewport พอดีไม่มีแถบ ไม่ครอปโลโก้ (16:9 ไม่เพี้ยน, 16:10 ยืดแนวตั้ง ~11% ซึ่ง user รับได้) คำนวณใหม่ตอน resize พื้นหลัง `bg-main.png` อยู่บน element คงที่นี้ด้วย `background-size: 100% 100%` (ไม่ใช้ `bg-cover`) — เดิมมี letterbox `#4f7f10` แต่ตอนนี้เต็มขอบแล้วจึงไม่เห็น กด F11 = เต็มจอสวยไม่มีแถบ (ปุ่มเต็มจอในแอปถูกถอดออกแล้ว 2026-07-23 ครั้งที่ 2 — F11 พอ) |
 | `src/index.css` | import Tailwind + CSS ของ `flag-icons` |
 | `src/data/countries.seed.js` | สร้าง roster เริ่มต้น 11 นักเตะต่อประเทศ (ชื่อ placeholder เช่น `FW 1`) รอชื่อ/รูปจริงตาม §11 |
 | `src/data/countryMeta.js` | label แสดงผล + รหัสประเทศของ `flag-icons` ต่อประเทศ (เช่น `gb-eng` สำหรับอังกฤษ) |

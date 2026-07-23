@@ -1,4 +1,7 @@
-# Soccer Merchant (MODCOM CUP 2026)
+# ร้านค้านักเตะ (MODCOM CUP 2026)
+
+> ชื่อที่แสดงผลคือ **"ร้านค้านักเตะ"** (เปลี่ยนเมื่อ 2026-07-23) — ชื่อ repo
+> `modcom-soccer-merchant` และ identifier ภายในโค้ดยังคงเดิม
 
 เว็บแดชบอร์ดสำหรับกิจกรรม ice-breaking / สันทนาการของมหาวิทยาลัย —
 นักศึกษาเลือกดูการ์ด "นักฟุตบอล" ที่วางขาย จัดกลุ่มตามประเทศ เมื่อซื้อ
@@ -10,16 +13,17 @@
 ผู้ดำเนินกิจกรรม ทุกอย่างอยู่ใน React state + mirror ลง `localStorage`
 
 มี **2 โหมด**: โหมดออฟไลน์ (ค่าเริ่มต้น — ไม่มีการเชื่อมต่อเครือข่ายใด ๆ
-เลย) และโหมด "sync จาก Sheet" (ทางเลือก, อ่านอย่างเดียว — ดึงข้อมูลดิบ
-จาก Google Apps Script ของทีมเพื่อนมาแสดงผลข้างๆ ราคา/สถานะขายที่ยัง
-คำนวณจาก local state เหมือนเดิมทุกประการ) ดูรายละเอียดเต็มใน `CLAUDE.md` §12
+เลย) และโหมด "sync จาก Sheet" (ทางเลือก, อ่านอย่างเดียว — ยิง HTTP GET
+ดึง CSV จาก Google Sheet "หลังบ้านเศรษฐี" ของทีมเพื่อนโดยตรงผ่าน gviz
+export (`docs.google.com`) มา sync สถานะ "ขายแล้ว/คงเหลือ" ของการ์ด ราคา
+ยังคำนวณสดจาก `pricing.js` เหมือนเดิม) ดูรายละเอียดเต็มใน `CLAUDE.md` §12
 
 > 📄 **สเปกฉบับเต็ม** (กติกา, โมเดลข้อมูล, ทิศทางดีไซน์, เฟสการพัฒนา,
 > สถานะปัจจุบัน) อยู่ใน [`CLAUDE.md`](./CLAUDE.md) — อ่านไฟล์นั้นก่อนแก้โค้ด
 
 ## เทคสแตก
 
-- **React 19** + **Vite 8** — SPA, ไม่มี backend ของตัวเอง (โหมด sync ที่เป็นทางเลือกยิง GET ไปอ่านจาก Google Apps Script ของทีมเพื่อนเท่านั้น)
+- **React 19** + **Vite 8** — SPA, ไม่มี backend ของตัวเอง (โหมด sync ที่เป็นทางเลือกยิง GET ไปอ่าน CSV จาก Google Sheet ของทีมเพื่อนโดยตรงเท่านั้น)
 - **Tailwind CSS v4** (ผ่าน `@tailwindcss/vite`) — layout/styling
 - **Framer Motion** — แอนิเมชันสไตล์ FIFA (card reveal, buy flash, price tween)
 - **flag-icons** — ธง SVG (MIT) ของ 10 ประเทศ
@@ -41,26 +45,36 @@ npm run test       # รันเทสต์ (vitest) ของ pricing.js + re
 ### ตั้งค่าโหมด sync จาก Sheet (ทางเลือก)
 
 ไม่จำเป็นสำหรับโหมดออฟไลน์ปกติ ต้องตั้งค่าเฉพาะถ้าอยากเปิดปุ่ม "🔄
-ซิงก์จาก Sheet" เพื่อดูข้อมูลจาก Google Apps Script ของทีมเพื่อนแบบ
-read-only:
+ซิงก์จาก Sheet" เพื่อดูข้อมูลจาก Google Sheet ของทีมเพื่อนแบบ read-only:
 
 ```bash
-cp .env.example .env.local   # แล้วใส่ URL จริงของ Google Apps Script
+cp .env.example .env.local   # แล้วใส่ VITE_SHEET_ID (ID ของ Google Sheet)
 ```
 
+`VITE_SHEET_ID` = ส่วนของ URL ชีตที่อยู่ระหว่าง `/d/` กับ `/edit`
 `.env.local` ไม่ถูก commit เข้า git (อยู่ใน `.gitignore`) — repo นี้เป็น
-public ห้าม hardcode URL จริงลงในโค้ด
+public ห้าม hardcode ID จริงลงในโค้ด
+
+## Deploy ขึ้นเว็บ (Netlify)
+
+เปิดเว็บจากคอมเครื่องไหนก็ได้โดยไม่ต้องรัน `localhost` — repo มี
+`netlify.toml` + `public/_redirects` พร้อมแล้ว **วิธี A** (แนะนำ): import
+repo จาก GitHub เข้า <https://app.netlify.com> → auto-deploy ทุกครั้งที่
+push `main` · **วิธี B**: `npm run build` แล้วลากโฟลเดอร์ `dist/` ไปวางที่
+<https://app.netlify.com/drop> ดูขั้นตอนเต็ม + คำเตือน `VITE_SHEET_ID`
+(build-time = เปิด ID ชีตสู่สาธารณะ) ใน [`DEPLOY.md`](./DEPLOY.md)
 
 ## โครงสร้างโปรเจกต์
 
 ```
 src/
-  App.jsx                     สลับระหว่างหน้า CountrySelect / SquadView (ครอบด้วย ErrorBoundary) + จุดเดียวที่เรียก useSyncMode/useSoccerDashboard
-  config.js                   อ่าน GOOGLE_APPS_SCRIPT_URL จาก env เท่านั้น (ไม่ hardcode)
+  App.jsx                     สลับหน้า CountrySelect / SquadView (ครอบด้วย ErrorBoundary + StageFrame) + จุดเดียวที่เรียก useSyncMode/useSoccerDashboard + จำประเทศที่เลือกใน localStorage
+  config.js                   อ่าน VITE_GOOGLE_APPS_SCRIPT_URL จาก env (ไม่ใช้งานแล้ว — sync เปลี่ยนไปอ่าน CSV ตรงผ่าน sheetSource.js)
   pages/
-    CountrySelect.jsx         กริด 10 ประเทศ + สถานะราคา/คงเหลือของแต่ละประเทศ + ข้อมูล sheet (โหมด sync)
+    CountrySelect.jsx         กริด 10 ประเทศ (หัวข้อ "ร้านค้านักเตะ") + สถานะราคา/คงเหลือของแต่ละประเทศ + ข้อมูล sheet (โหมด sync)
     SquadView.jsx             จัดวางแบบสนาม (FW/MF/DF/GK) ต่อประเทศ + auto-fit ให้พอดี 1 จอ
   components/
+    StageFrame.jsx            ล็อกทั้งแอปในเวทีคงที่ 1920×1080 แล้ว transform สเกลแยกแกนให้เต็ม viewport (กด F11 = เต็มจอไม่มีแถบ ไม่ครอปโลโก้)
     PlayerCard.jsx            การ์ดเดี่ยว: กรอบ Canva + overlay ธง/ราคา/ปุ่มซื้อ/ตรา SOLD OUT (รองรับ readOnly)
     PriceTicker.jsx           tween นับราคาแบบ rAF
     ZoomControl.jsx           ปุ่มซูม UI (−/+)
@@ -73,12 +87,17 @@ src/
   lib/
     pricing.js                ตรรกะราคา pure: currentPrice, buyPlayer, cancelPlayer, ...
     pricing.test.js           เทสต์ vitest ของ pricing.js + reducer
-    useSoccerDashboard.js     app state (useReducer) + mirror localStorage (เฉพาะ roster) + sync จาก Sheet (read-only, แยก state)
+    sheetSource.js            SHEET_CSV_URL + CSV parser + parsePlayerSheet (อ่านแท็บ "แยกนักเตะ" ของชีตเพื่อน)
+    sheetSource.test.js       เทสต์ vitest ของ parsePlayerSheet (fixture จริงจากชีต)
+    useSoccerDashboard.js     app state (useReducer) + mirror localStorage (เฉพาะ roster) + poll CSV จาก Sheet (read-only, แยก state)
     useUiScale.js             hook ค่าซูม UI เก็บใน localStorage
     useSyncMode.js            hook โหมดออฟไลน์/sync เก็บใน localStorage
 assets/design/                PNG ต้นฉบับจาก Canva (bg, กรอบการ์ด)
 public/design/                สำเนา asset ที่ Vite เสิร์ฟจริง
-.env.example                  template ตัวแปร env (URL จริงอยู่ใน .env.local ที่ไม่ commit)
+public/_redirects             SPA fallback สำหรับ Netlify (กัน 404 เวลา refresh route ลูก)
+netlify.toml                  config deploy Netlify (build = npm run build, publish = dist)
+.env.example                  template ตัวแปร env (ID จริงอยู่ใน .env.local ที่ไม่ commit)
+DEPLOY.md                     คู่มือ deploy ขึ้น Netlify (2 วิธี)
 ```
 
 ## กติกาสำคัญ (สรุปย่อ — ดูเต็มใน CLAUDE.md)
