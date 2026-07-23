@@ -11,6 +11,16 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.local
+
+# Spreadsheet backend work (contains friend's sheet IDs, data dumps, and
+# original Apps Script code — MUST NOT be pushed to this public repo)
+Spreadsheet/
+
+# Stray working files (not part of the deployable web app)
+chat.txt
+Screenshot*.png
 
 # Editor directories and files
 .vscode/*

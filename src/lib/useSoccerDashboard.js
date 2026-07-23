@@ -1,8 +1,34 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { createInitialState, makeRoster } from "../data/countries.seed";
 import { COUNTRY_META } from "../data/countryMeta";
 import { buyPlayer, cancelPlayer } from "./pricing";
-import { GOOGLE_APPS_SCRIPT_URL } from "../config";
+import { SHEET_CSV_URL, SHEET_CSV_URL_2, combinePlayerSheets } from "./sheetSource";
+
+// การ์ดที่ "ขายแล้ว" กี่ใบมาจาก Sheet เป็นแค่ตัวเลขนับ (sold count) เท่านั้น
+// ไม่รู้ว่าใบไหนถูกขายจริง ๆ — เลือก mark ตามลำดับที่ "แสดงผล" บนสนาม
+// (FW บนสุด → MF → DF → GK ล่างสุด, ดู ROW_ORDER ใน SquadView.jsx) แทน
+// ลำดับที่เก็บจริงใน roster (GK, DF, MF, FW) เพราะถ้า mark ตามลำดับ roster
+// ตรง ๆ การ์ด GK จะโดนตีตราขายก่อนเพื่อนเสมอ ซึ่งดูผิดธรรมชาติบนจอ — นี่คือ
+// การเลือกเพื่อการแสดงผลเท่านั้น ไม่ใช่ข้อมูลจริงว่าใครถูกขายก่อนหลัง
+const SHEET_SOLD_DISPLAY_ORDER = ["FW", "MF", "DF", "GK"];
+
+function applySoldCountInDisplayOrder(roster, soldCount) {
+  const displayOrderIds = [...roster]
+    .sort(
+      (a, b) =>
+        SHEET_SOLD_DISPLAY_ORDER.indexOf(a.position) -
+        SHEET_SOLD_DISPLAY_ORDER.indexOf(b.position)
+    )
+    .map((p) => p.id);
+  const soldIds = new Set(displayOrderIds.slice(0, soldCount));
+  const next = roster.map((p) => ({ ...p, sold: soldIds.has(p.id) }));
+
+  // คง reference เดิมไว้ถ้าผลลัพธ์เหมือนของเดิมทุกใบ กันไม่ให้ effect ที่
+  // mirror ไปยัง localStorage ทำงานทุก 5 วิ ทั้งที่ตัวเลขจาก Sheet ไม่ได้
+  // เปลี่ยน (poll ถี่กว่าที่ข้อมูลจะเปลี่ยนจริง)
+  const unchanged = roster.every((p, i) => p.sold === next[i].sold);
+  return unchanged ? roster : next;
+}
 
 export const STORAGE_KEY = "soccer-dashboard-state";
 
@@ -65,7 +91,7 @@ function unwrapSaved(parsed) {
   return parsed;
 }
 
-function loadInitialState() {
+function loadInitialRoster() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
@@ -78,113 +104,160 @@ function loadInitialState() {
   return createInitialState();
 }
 
-function reducer(state, action) {
+// Internal reducer state is { roster, sheetData, lastSyncAt, syncError }.
+// Only `roster` (per-country rosters, unchanged shape from before) is ever
+// persisted to localStorage — the sync-related fields are runtime-only.
+// useSoccerDashboard() unwraps `roster` back out as `state` so every
+// existing consumer (state[country] etc.) keeps working unmodified.
+function initReducerState() {
+  return {
+    roster: loadInitialRoster(),
+    sheetData: {},
+    lastSyncAt: null,
+    syncError: null,
+  };
+}
+
+export function reducer(state, action) {
   if (action.type === "buy") {
     const { country, playerId } = action;
     return {
       ...state,
-      [country]: buyPlayer(state[country], playerId),
+      roster: {
+        ...state.roster,
+        [country]: buyPlayer(state.roster[country], playerId),
+      },
     };
   }
   if (action.type === "cancel") {
     const { country, playerId } = action;
     return {
       ...state,
-      [country]: cancelPlayer(state[country], playerId),
+      roster: {
+        ...state.roster,
+        [country]: cancelPlayer(state.roster[country], playerId),
+      },
     };
   }
   if (action.type === "reset") {
     const { country } = action;
     return {
       ...state,
-      [country]: makeRoster(country),
+      roster: {
+        ...state.roster,
+        [country]: makeRoster(country),
+      },
     };
   }
   if (action.type === "sync_sheet_data") {
-    const newState = { ...state };
-    let hasChanges = false;
-    
-    action.data.forEach(item => {
-      // Find matching country code based on the label returned from Google Sheet
-      const countryCode = Object.keys(COUNTRY_META).find(
-        (key) => COUNTRY_META[key].label.toLowerCase() === (item.country || "").toLowerCase()
-      );
-      
-      if (countryCode && newState[countryCode]) {
-        const roster = newState[countryCode];
-        const currentPlayers = parseInt(item.currentPlayers, 10);
-        
-        if (!isNaN(currentPlayers)) {
-          // If currentPlayers is 8, 11 - 8 = 3 players are sold
-          const soldCount = Math.max(0, REQUIRED_ROSTER_LENGTH - currentPlayers);
-          
-          let changedForCountry = false;
-          const newRoster = roster.map((p, index) => {
-            const shouldBeSold = index < soldCount;
-            if (p.sold !== shouldBeSold) {
-              changedForCountry = true;
-              return { ...p, sold: shouldBeSold };
-            }
-            return p;
-          });
-          
-          if (changedForCountry) {
-            newState[countryCode] = newRoster;
-            hasChanges = true;
-          }
-        }
+    // sold/squad มาจาก parsePlayerSheet (ผลรวมแถว "ซื้อนักเตะ" ทุกรอบ /
+    // แถว "นักเตะรวม" ล่าสุด ต่อประเทศ) — ปลดบล็อกแล้วเมื่อ 2026-07-19:
+    // ผู้ใช้ชี้ตำแหน่งเซลล์ที่ถูกต้องใน Sheet มาให้ ตอนนี้ sync แตะ
+    // state.roster ได้จริง (เดิมห้ามไว้เพราะไม่รู้คอลัมน์ที่ถูกต้อง)
+    const { sold, squad } = action;
+    let rosterChanged = false;
+    const nextRoster = { ...state.roster };
+
+    for (const code of Object.keys(COUNTRY_META)) {
+      const soldCount = sold[code];
+      if (soldCount === undefined) continue;
+      const nextCountryRoster = applySoldCountInDisplayOrder(state.roster[code], soldCount);
+      if (nextCountryRoster !== state.roster[code]) {
+        nextRoster[code] = nextCountryRoster;
+        rosterChanged = true;
       }
-    });
-    
-    return hasChanges ? newState : state;
+    }
+
+    return {
+      ...state,
+      roster: rosterChanged ? nextRoster : state.roster,
+      sheetData: squad,
+      lastSyncAt: Date.now(),
+      syncError: null,
+    };
+  }
+  if (action.type === "sync_error") {
+    return { ...state, syncError: action.error };
   }
   return state;
 }
 
-export function useSoccerDashboard() {
-  const [state, dispatch] = useReducer(reducer, undefined, loadInitialState);
+export function useSoccerDashboard(syncMode) {
+  const [reducerState, dispatch] = useReducer(reducer, undefined, initReducerState);
+  const { roster, sheetData, lastSyncAt, syncError } = reducerState;
 
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ version: STATE_VERSION, data: state })
+        JSON.stringify({ version: STATE_VERSION, data: roster })
       );
     } catch {
       // storage unavailable/full — app keeps running without persistence
     }
-  }, [state]);
+  }, [roster]);
+
+  // React 18 StrictMode (dev only) intentionally mounts effects twice in a
+  // row (mount → cleanup → mount) to surface missing-cleanup bugs. Without
+  // this guard that fires two initial GET requests instead of one. The ref
+  // is reset on a macrotask so a *genuine* later remount (e.g. syncMode
+  // toggled off then on again) still fetches immediately — only the
+  // synchronous StrictMode double-invoke gets skipped.
+  const skipNextInitialFetchRef = useRef(false);
 
   useEffect(() => {
-    // Skip polling if no URL is provided yet
-    if (!GOOGLE_APPS_SCRIPT_URL || GOOGLE_APPS_SCRIPT_URL.includes("YOUR_SCRIPT_ID")) return;
+    // ห้ามยิง request ถ้าปิดโหมด sync อยู่ หรือยังไม่ได้ตั้งค่า VITE_SHEET_ID
+    if (!syncMode || !SHEET_CSV_URL) return;
 
     let mounted = true;
-    
+
     async function fetchData() {
       try {
-        const res = await fetch(GOOGLE_APPS_SCRIPT_URL);
-        if (!res.ok) throw new Error("Failed to fetch");
-        const data = await res.json();
-        
-        if (mounted && Array.isArray(data)) {
-          dispatch({ type: "sync_sheet_data", data });
+        // GET เท่านั้น — อ่าน Sheet ของทีมเพื่อนผ่าน gviz CSV export โดยตรง
+        // ไม่ผ่าน Apps Script ของทีมเพื่อนเลย ห้ามส่ง method/body อื่นใด
+        // ดึงสองแท็บ (เฟส 1 + เฟส 2) แล้วนับยอดขายต่อเนื่องรวมกัน (user ยืนยัน
+        // 2026-07-22 ว่านับต่อเนื่องจนจบกิจกรรม) — เฟส 1 จำเป็น (พังแล้ว throw)
+        // ส่วนเฟส 2 best-effort ถ้าล้มเหลว combinePlayerSheets จะ degrade เป็น
+        // เฟส-1-อย่างเดียวเอง
+        const [r1, r2] = await Promise.allSettled([
+          fetch(SHEET_CSV_URL),
+          SHEET_CSV_URL_2 ? fetch(SHEET_CSV_URL_2) : Promise.reject(new Error("no phase-2 url")),
+        ]);
+
+        if (r1.status !== "fulfilled" || !r1.value.ok) throw new Error("Failed to fetch");
+        const csv1 = await r1.value.text();
+        const csv2 =
+          r2.status === "fulfilled" && r2.value.ok ? await r2.value.text() : null;
+
+        const { sold, squad } = combinePlayerSheets(csv1, csv2);
+
+        if (mounted) {
+          dispatch({ type: "sync_sheet_data", sold, squad });
         }
       } catch (err) {
-        console.error("Error polling Google Sheet data:", err);
+        console.error("Error polling Google Sheet CSV:", err);
+        if (mounted) {
+          dispatch({ type: "sync_error", error: String(err?.message || err) });
+        }
       }
     }
 
-    // Initial fetch
-    fetchData();
-    
-    // Poll every 3 seconds
-    const interval = setInterval(fetchData, 3000);
+    if (!skipNextInitialFetchRef.current) {
+      skipNextInitialFetchRef.current = true;
+      fetchData();
+    }
+
+    // Poll ทุก 5 วิ (จากเดิม 3 วิ) — CSV export หนักกว่า JSON เดิมของ
+    // Apps Script
+    const interval = setInterval(fetchData, 5000);
     return () => {
       mounted = false;
       clearInterval(interval);
+      setTimeout(() => {
+        skipNextInitialFetchRef.current = false;
+      }, 0);
     };
-  }, []);
+  }, [syncMode]);
 
   function buy(country, playerId) {
     dispatch({ type: "buy", country, playerId });
@@ -198,5 +271,5 @@ export function useSoccerDashboard() {
     dispatch({ type: "reset", country });
   }
 
-  return { state, buy, cancel, reset };
+  return { state: roster, sheetData, lastSyncAt, syncError, buy, cancel, reset };
 }

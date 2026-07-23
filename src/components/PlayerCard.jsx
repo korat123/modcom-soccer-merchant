@@ -12,11 +12,20 @@ const FRAME_BY_POSITION = {
 // Design baseline: every internal overlay size below was tuned by eye at a
 // 160px-wide card. `s` re-expresses that same baseline proportionally for
 // whatever cardWidth SquadView's auto-fit picks, so overlays stay in
-// proportion to the card itself instead of the root font-size (which is
-// what the zoom control drives, and is a different, unrelated axis now).
+// proportion to the card itself instead of the root font-size (useUiScale
+// returns a plain number — each page applies it its own way, this
+// component doesn't touch it directly).
 const BASELINE_CARD_WIDTH = 160;
 
-export default function PlayerCard({ player, price, flag, cardWidth = BASELINE_CARD_WIDTH, onBuy, onCancel }) {
+export default function PlayerCard({
+  player,
+  price,
+  flag,
+  cardWidth = BASELINE_CARD_WIDTH,
+  onBuy,
+  onCancel,
+  readOnly = false,
+}) {
   const frame = FRAME_BY_POSITION[player.position];
   const wasSold = useRef(player.sold);
   const [justSold, setJustSold] = useState(false);
@@ -109,22 +118,26 @@ export default function PlayerCard({ player, price, flag, cardWidth = BASELINE_C
           >
             SOLD OUT
           </span>
-          <button
-            onClick={onCancel}
-            className="rounded-full bg-white/90 font-bold text-red-600 shadow hover:bg-white active:scale-95 transition"
-            style={{ fontSize: 12 * s, padding: `${4 * s}px ${12 * s}px` }}
-          >
-            ↺ ยกเลิก
-          </button>
+          {!readOnly && (
+            <button
+              onClick={onCancel}
+              className="rounded-full bg-white/90 font-bold text-red-600 shadow hover:bg-white active:scale-95 transition"
+              style={{ fontSize: 12 * s, padding: `${4 * s}px ${12 * s}px` }}
+            >
+              ↺ ยกเลิก
+            </button>
+          )}
         </motion.div>
       ) : (
-        <button
-          onClick={onBuy}
-          className="absolute z-10 bottom-[6%] left-1/2 -translate-x-1/2 rounded-full bg-emerald-500 font-bold text-white shadow transition hover:bg-emerald-400 active:scale-95"
-          style={{ fontSize: 12 * s, padding: `${6 * s}px ${16 * s}px` }}
-        >
-          BUY
-        </button>
+        !readOnly && (
+          <button
+            onClick={onBuy}
+            className="absolute z-10 bottom-[6%] left-1/2 -translate-x-1/2 rounded-full bg-emerald-500 font-bold text-white shadow transition hover:bg-emerald-400 active:scale-95"
+            style={{ fontSize: 12 * s, padding: `${6 * s}px ${16 * s}px` }}
+          >
+            BUY
+          </button>
+        )
       )}
     </motion.div>
   );

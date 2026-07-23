@@ -7,15 +7,19 @@
 จัดทีมแบบ FIFA/PES
 
 ใช้งานแบบ **kiosk จอเดียว** — โน้ตบุ๊ก/โปรเจกเตอร์เครื่องเดียว ควบคุมโดย
-ผู้ดำเนินกิจกรรม ไม่มี backend/server ทุกอย่างอยู่ใน React state + mirror
-ลง `localStorage`
+ผู้ดำเนินกิจกรรม ทุกอย่างอยู่ใน React state + mirror ลง `localStorage`
+
+มี **2 โหมด**: โหมดออฟไลน์ (ค่าเริ่มต้น — ไม่มีการเชื่อมต่อเครือข่ายใด ๆ
+เลย) และโหมด "sync จาก Sheet" (ทางเลือก, อ่านอย่างเดียว — ดึงข้อมูลดิบ
+จาก Google Apps Script ของทีมเพื่อนมาแสดงผลข้างๆ ราคา/สถานะขายที่ยัง
+คำนวณจาก local state เหมือนเดิมทุกประการ) ดูรายละเอียดเต็มใน `CLAUDE.md` §12
 
 > 📄 **สเปกฉบับเต็ม** (กติกา, โมเดลข้อมูล, ทิศทางดีไซน์, เฟสการพัฒนา,
 > สถานะปัจจุบัน) อยู่ใน [`CLAUDE.md`](./CLAUDE.md) — อ่านไฟล์นั้นก่อนแก้โค้ด
 
 ## เทคสแตก
 
-- **React 19** + **Vite 8** — SPA ไม่มี backend
+- **React 19** + **Vite 8** — SPA, ไม่มี backend ของตัวเอง (โหมด sync ที่เป็นทางเลือกยิง GET ไปอ่านจาก Google Apps Script ของทีมเพื่อนเท่านั้น)
 - **Tailwind CSS v4** (ผ่าน `@tailwindcss/vite`) — layout/styling
 - **Framer Motion** — แอนิเมชันสไตล์ FIFA (card reveal, buy flash, price tween)
 - **flag-icons** — ธง SVG (MIT) ของ 10 ประเทศ
@@ -31,30 +35,50 @@ npm run dev        # รัน dev server (http://localhost:5173)
 npm run build      # build production ลงโฟลเดอร์ dist/
 npm run preview    # พรีวิว build
 npm run lint       # ตรวจโค้ดด้วย oxlint
+npm run test       # รันเทสต์ (vitest) ของ pricing.js + reducer
 ```
+
+### ตั้งค่าโหมด sync จาก Sheet (ทางเลือก)
+
+ไม่จำเป็นสำหรับโหมดออฟไลน์ปกติ ต้องตั้งค่าเฉพาะถ้าอยากเปิดปุ่ม "🔄
+ซิงก์จาก Sheet" เพื่อดูข้อมูลจาก Google Apps Script ของทีมเพื่อนแบบ
+read-only:
+
+```bash
+cp .env.example .env.local   # แล้วใส่ URL จริงของ Google Apps Script
+```
+
+`.env.local` ไม่ถูก commit เข้า git (อยู่ใน `.gitignore`) — repo นี้เป็น
+public ห้าม hardcode URL จริงลงในโค้ด
 
 ## โครงสร้างโปรเจกต์
 
 ```
 src/
-  App.jsx                     สลับระหว่างหน้า CountrySelect / SquadView (ครอบด้วย ErrorBoundary)
+  App.jsx                     สลับระหว่างหน้า CountrySelect / SquadView (ครอบด้วย ErrorBoundary) + จุดเดียวที่เรียก useSyncMode/useSoccerDashboard
+  config.js                   อ่าน GOOGLE_APPS_SCRIPT_URL จาก env เท่านั้น (ไม่ hardcode)
   pages/
-    CountrySelect.jsx         กริด 10 ประเทศ + สถานะราคา/คงเหลือของแต่ละประเทศ
+    CountrySelect.jsx         กริด 10 ประเทศ + สถานะราคา/คงเหลือของแต่ละประเทศ + ข้อมูล sheet (โหมด sync)
     SquadView.jsx             จัดวางแบบสนาม (FW/MF/DF/GK) ต่อประเทศ + auto-fit ให้พอดี 1 จอ
   components/
-    PlayerCard.jsx            การ์ดเดี่ยว: กรอบ Canva + overlay ธง/ราคา/ปุ่มซื้อ/ตรา SOLD OUT
+    PlayerCard.jsx            การ์ดเดี่ยว: กรอบ Canva + overlay ธง/ราคา/ปุ่มซื้อ/ตรา SOLD OUT (รองรับ readOnly)
     PriceTicker.jsx           tween นับราคาแบบ rAF
     ZoomControl.jsx           ปุ่มซูม UI (−/+)
+    SyncModeToggle.jsx        ปุ่มสลับโหมดออฟไลน์/sync
+    SyncStatusBar.jsx         แถบบอกความสดของข้อมูล sync (แดงเมื่อ stale)
     ErrorBoundary.jsx         กันจอขาวถ้า state/render พัง มีปุ่มกู้คืน
   data/
     countries.seed.js         roster เริ่มต้น 11 นักเตะ/ประเทศ (ชื่อ placeholder รอของจริง)
     countryMeta.js            label + รหัสธง flag-icons ต่อประเทศ
   lib/
     pricing.js                ตรรกะราคา pure: currentPrice, buyPlayer, cancelPlayer, ...
-    useSoccerDashboard.js     app state (useReducer) + mirror localStorage + validate shape
+    pricing.test.js           เทสต์ vitest ของ pricing.js + reducer
+    useSoccerDashboard.js     app state (useReducer) + mirror localStorage (เฉพาะ roster) + sync จาก Sheet (read-only, แยก state)
     useUiScale.js             hook ค่าซูม UI เก็บใน localStorage
+    useSyncMode.js            hook โหมดออฟไลน์/sync เก็บใน localStorage
 assets/design/                PNG ต้นฉบับจาก Canva (bg, กรอบการ์ด)
 public/design/                สำเนา asset ที่ Vite เสิร์ฟจริง
+.env.example                  template ตัวแปร env (URL จริงอยู่ใน .env.local ที่ไม่ commit)
 ```
 
 ## กติกาสำคัญ (สรุปย่อ — ดูเต็มใน CLAUDE.md)
@@ -89,4 +113,7 @@ git push origin feature/ชื่อฟีเจอร์
 - ชื่อ/รูปนักเตะตอนนี้เป็น **placeholder** (`FW 1`, `DF 2`, ...) รอไฟล์จริง
   ภายหลังแล้วค่อยสลับเข้าไป
 - ระบบหลังบ้าน Google Sheet ของอีกทีม (`modcom-monopoly-dashboard`) เป็น
-  **คนละระบบ แยกจาก repo นี้โดยสิ้นเชิง** — ดูหมายเหตุใน `CLAUDE.md`
+  **คนละระบบ แยกจาก repo นี้โดยสิ้นเชิง** — ตั้งแต่ 2026-07-19 แอปนี้
+  **อ่านได้อย่างเดียว** (HTTP GET เท่านั้น ผ่านโหมด sync ที่เป็นทางเลือก)
+  **ห้ามเขียน/แก้ไข/ส่งข้อมูลกลับไปยัง Sheet นั้นเด็ดขาด** — ดูหมายเหตุ
+  เต็มใน `CLAUDE.md` §12

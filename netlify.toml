@@ -1,0 +1,14 @@
+# การตั้งค่า deploy สำหรับ Netlify (ดูขั้นตอนเต็มใน DEPLOY.md)
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# SPA fallback — ทุก route ที่ไม่ใช่ไฟล์จริง ให้เสิร์ฟ index.html (React จัดการ route เอง)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# หมายเหตุ env: โหมด sync ต้องตั้ง VITE_SHEET_ID ใน Netlify UI (Site settings →
+# Environment variables) — เป็น build-time variable จะถูก bake เข้า bundle
+# ถ้าไม่ตั้ง แอปยังใช้งานได้ปกติในโหมดออฟไลน์ (ปุ่ม sync จะ disabled)

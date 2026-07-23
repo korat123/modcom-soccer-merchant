@@ -30,7 +30,7 @@ export default function PriceTicker({ value }) {
       transition={{ duration: 0.25 }}
       className="tabular-nums font-bold"
     >
-      ${display}
+      {display}
     </motion.span>
   );
 }
